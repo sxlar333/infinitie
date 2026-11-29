@@ -1,0 +1,16 @@
+infinitie
+smsg/smsg
+*.o
+*-protocol.c
+*-protocol.h
+smsg/*-protocol.c
+smsg/*-protocol.h
+.vscode/
+.idea/
+.cache/
+compile_commands.json
+tags
+*.swp
+*.swo
+*~
+include/lua5.4/*
