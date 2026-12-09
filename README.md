@@ -6,8 +6,6 @@ A minimal tiling Wayland compositor.
 
 ---
 
-A fork of [vindle](https://github.com/tinyopsec/vindle), itself based on [swindle](https://github.com/kantiankant/swindle) and [dwl](https://codeberg.org/dwl/dwl).
-
 ## Installation
 
 ### Dependencies
@@ -219,7 +217,6 @@ Contributions and bug reports are welcome. Keep changes small and avoid unnecess
 
 ## Credits
 
-- [vindle](https://github.com/tinyopsec/vindle)
 - [swindle](https://github.com/kantiankant/swindle)
 - [dwl](https://codeberg.org/dwl/dwl)
 - [wlroots](https://gitlab.freedesktop.org/wlroots/wlroots)
