@@ -10,130 +10,113 @@ infinitié \- minimal tiling Wayland compositor
 .RB [ \-c
 .IR "config file" ]
 .SH DESCRIPTION
-infinitié is a minimal tiling Wayland compositor on wlroots, with
-.B us,ru
-keyboard layouts out of the box and a double border. Its goal is plain
-window and input management: one tiling layout (dwindle) plus floating,
-tags as a bitmask, predictable focus, and an optional infinite desktop
-canvas. It draws no bar, no widgets, no wallpaper. External programs cover
-the rest: foot or another terminal, fuzzel or another launcher, waybar or
-another bar, swaybg or another wallpaper tool.
+infinitié is a tiling Wayland compositor on wlroots. It has a dwindle
+layout, floating windows, tags as a bitmask, per-monitor rules and an
+optional infinite desktop in the floating layout. It draws no bar, widgets
+or wallpaper; use external programs for those.
 .P
-infinitié is configured with a Lua file. The chain is
-.IR example/config.lua
-shipped in the repository, installed as
+Configuration is Lua. The default is
 .IR /etc/infinitie/config.lua ,
 overridden by
 .IR ~/.config/infinitie/config.lua .
-The running compositor watches the active file with inotify and
-reloads it on save; input options (repeat rate, libinput settings,
-keyboard layout) still require a restart. Unknown keys produce a warning
-on standard error but do not stop the session.
+The active file is watched and reloaded on save. Input options need a
+restart. Unknown keys warn on stderr and do not stop the session.
 .P
-The companion tool
 .B smsg
-speaks the frozen dwl-ipc protocol to query and drive the compositor
-(tags, layouts, focused client).
+speaks the dwl-ipc protocol to query and control the compositor.
 .SH OPTIONS
 .TP
 .BI \-c " config file"
-Load the given Lua config instead of the default chain. The path must be
-a readable regular file; a missing path exits with a clear error.
+Use this config instead of the default. Must be a readable regular file.
 .TP
 .BI \-s " startup command"
-Run a shell command once the Wayland socket is live. Standard output of
-the compositor is piped to the standard input of the command, so the
-compositor never blocks on an unconsumed pipe.
+Run a shell command once the Wayland socket is live. Compositor stdout is
+piped to the command so the pipe never blocks.
 .TP
 .B \-d
-Debug logging. Overrides the
-.B log_level
-config value.
+Debug logging. Overrides
+.BR log_level .
 .TP
 .B \-v
-Print version information and exit.
+Print version and exit.
 .P
-Any other argument prints a usage message to standard error and exits.
+Other arguments print usage to stderr and exit.
 .P
-The environment variable
 .B XDG_RUNTIME_DIR
-must be set; Wayland needs it for the communication socket.
+must be set.
 .SH CONFIGURATION
 Copy
-.IR /etc/infinitie/config.lua
+.I /etc/infinitie/config.lua
 to
-.IR ~/.config/infinitie/config.lua
-before the first start and edit the copy. Colors are 0xRRGGBBAA numbers.
+.I ~/.config/infinitie/config.lua
+and edit the copy. Colors are 0xRRGGBBAA numbers. See
+.IR example/config.lua
+for all options.
 .SS Top level
 .TP
 .B sloppy_focus
 Focus follows the pointer (default true).
 .TP
 .B bypass_surface_visibility
-Idle inhibitor accounting ignores surface visibility (default false).
+Idle inhibitor ignores surface visibility (default false).
 .TP
 .B log_level
-One of silent, error, info, debug (default error).
+silent, error, info or debug (default error).
 .SS appearance
-Double border, always drawn as two rings through scene rectangles.
+Two border rings, drawn with scene rectangles.
 .TP
 .B inner_border_px , outer_border_px
-Ring widths in pixels (default 2+3).
+Ring widths in pixels (default 2 and 3).
 .TP
 .B gaps
-Inner gap between tiled windows (default 10 in code, 6 shipped).
+Gap between tiled windows (default 10 in code, 6 shipped).
 .TP
 .B smart_gaps
-No gaps with a single tiled window (default false).
+No gaps with one tiled window (default false).
 .TP
 .B root_color , fullscreen_bg
 Background colors.
 .TP
 .B inner_border_color , outer_border_color
-Unfocused window colors.
+Unfocused colors.
 .TP
 .B inner_focus_color , outer_focus_color
-Focused window colors.
+Focused colors.
 .TP
 .B inner_urgent_color , outer_urgent_color
-Urgent window colors.
+Urgent colors.
 .SS animations
-Optional geometry and opacity animations, all driven by the scene graph.
-Windows are configured once at their final size and only the compositor
-side moves, so clients never repaint per frame. Durations are in
-milliseconds, 0 disables the kind.
+Scene-graph animations. Clients are configured at their final size;
+only the compositor moves them. Durations are in milliseconds; 0 disables
+a kind.
 .TP
 .B enabled
-Master switch (default true). False gives the fully static behavior.
+Master switch (default true).
 .TP
 .B duration_move , duration_open , duration_close , duration_tag
-Durations of tiled geometry changes, window opening, window closing
-and tag switches (default 260, 220, 220, 220). Open and close share
-a duration so both directions of the slide mirror each other.
+Durations of geometry changes, open, close and tag switches (default 260,
+220, 220, 220).
 .TP
 .B open_type , close_type
-One of none, slide (from or to the nearest monitor edge), zoom
-(scale in or out around the window center), fade (opacity only,
-in place). Default slide for both: opening is the close animation
-played in reverse.
+none, slide (nearest monitor edge), zoom (around window center) or fade.
+Default slide.
 .TP
 .B tag_slide
-horizontal or vertical slide axis for tag switches (default horizontal).
+horizontal or vertical (default horizontal).
 .TP
 .B fade_in , fade_out
-Combine open and close with an opacity fade (default true).
+Add an opacity fade to open or close (default true).
 .TP
 .B curve
-One shared cubic bezier curve as four numbers
-(x1, y1, x2, y2), CSS style (default 0.46 1.0 0.29 0.99, an ease out).
-Reloads rebuild the curve on save.
+One cubic bezier as x1, y1, x2, y2 (default 0.46 1.0 0.29 0.99).
 .SS input
+All input options apply at startup only.
 .TP
 .B repeat_rate , repeat_delay
-Key repeat rate and delay. Applied at startup only.
+Key repeat.
 .TP
 .B tap_to_click , tap_and_drag , drag_lock , natural_scrolling , disable_while_typing , left_handed , middle_button_emulation , accel_speed , tap_button_map
-libinput device options. Applied at startup only.
+libinput options.
 .TP
 .B scroll_method
 2fg, edge or button.
@@ -148,15 +131,14 @@ enabled, disabled or disabled_on_external.
 adaptive or flat.
 .TP
 .B layout , variant , options
-XKB setup, for example
+XKB setup, e.g.
 .B layout = "us,ru"
 with
-.B options = "grp:alt_shift_toggle" .
-The first layout is active at startup. Keybinds stay working in every
-layout: binds are matched against the pressed keysym, then the unshifted
-level, then level zero of the other layouts. Applied at startup only.
+.BR options = "grp:alt_shift_toggle" .
+Keybinds match the pressed keysym, then the unshifted level, then level
+zero of the other layouts.
 .SS rules
-Array of window rules with keys
+Array of rules with keys
 .BR app_id ,
 .BR title ,
 .BR tags ,
@@ -170,7 +152,7 @@ matches anything.
 .B monitor
 \-1 means current.
 .SS monitors
-Array of output rules, first match wins. Keys:
+Array of output rules; first match wins. Keys:
 .BR name ,
 .BR mfact ,
 .BR nmaster ,
@@ -178,51 +160,57 @@ Array of output rules, first match wins. Keys:
 .BR layout ,
 .BR transform ,
 .BR x ,
-.B y.
+.BR y .
 Empty
 .B name
 matches any output.
+Put named output rules before a catch-all rule.
 .B mfact
-is the first child share of every dwindle split (0.5 splits evenly).
+is the first child share of a dwindle split.
 .B nmaster
-is accepted but reserved by the dwindle layout.
+is reserved.
 .B layout
-is dwindle or floating.
-.BR x ,
+is dwindle or floating. \-1 for
+.B x
+or
 .B y
-\-1 always means automatic placement.
+means automatic placement.
 .SS keybinds
 Array of
 .BR mods ,
 .BR key ,
 .BR action ,
 .BR args .
-Mods are shift, ctrl, alt, logo, mod2, mod3, mod5. Key is an XKB keysym
-name such as Return, d, F11. Unknown keys skip the bind with a warning.
+Mods are shift, ctrl, alt, logo, mod2, mod3 and mod5. Key is an XKB
+keysym name such as Return, d or F11. Unknown keys are skipped with a
+warning.
 .SS buttons
 Array of
 .BR mods ,
 .BR button ,
 .BR action ,
 .BR args .
-Button is left, middle, right or a Linux event code number.
+Button is left, middle, right or a Linux event code.
 .SS autostart
-Plain shell commands run in order once the socket is live, each in its
-own child. There is no service supervision and no systemd support.
+Shell commands run in order once the socket is live, each in its own
+child. No service supervision.
 .SH DEFAULT KEYS
 Modifier is the logo key.
 .TP
 .B logo+Return, logo+d
-Spawn foot, spawn fuzzel.
+Spawn foot, fuzzel.
 .TP
 .B logo+q, logo+Shift+e
-Close client, quit the compositor.
+Close client, quit.
 .TP
 .B logo+h, logo+j, logo+k, logo+l
 Focus left, down, up, right.
 .TP
+.B logo+Shift+h, logo+Shift+j, logo+Shift+k, logo+Shift+l
+Swap with neighbour left, down, up, right.
+.TP
 .B logo+Tab
-Toggle to the previously viewed tag set.
+Previous tag view.
 .TP
 .B logo+t, logo+f
 Dwindle layout, floating layout.
@@ -234,26 +222,22 @@ Toggle fullscreen.
 Toggle floating.
 .TP
 .B logo+Ctrl+Left, logo+Ctrl+Right, logo+Ctrl+Up, logo+Ctrl+Down
-Pan the infinite desktop. The floating layout is a canvas; the camera
-is remembered per tag.
+Pan the desktop. The camera is remembered per tag.
 .TP
 .B logo+r
-Home the canvas, returning its origin to the viewport.
+Home the canvas.
 .TP
 .B logo+c
-Centre the focused window in the viewport.
+Centre the focused window.
 .TP
 .B logo+Shift+c
-Pin or unpin the focused window. Pinned windows ignore canvas panning.
+Pin or unpin the focused window. Pinned windows do not pan.
 .TP
 .B logo+0, logo+Shift+0
 View all tags, send client to all tags.
 .TP
 .B logo+g
 Toggle gaps.
-.TP
-.B logo+Shift+H, logo+Shift+J, logo+Shift+K, logo+Shift+L
-Swap with the neighbor left, down, up, right.
 .TP
 .B logo+comma, logo+period
 Focus monitor left, right.
@@ -262,38 +246,33 @@ Focus monitor left, right.
 Send client to monitor left, right.
 .TP
 .B logo+1..9
-View tag. With ctrl toggles the view, with shift moves the client,
-with ctrl+shift toggles the client tag.
+View tag. Add ctrl for toggleview, shift for tag, ctrl+shift for
+toggletag.
 .SH MOUSE
 .TP
 .B logo+Left
-Move window. A tiled window becomes floating in place at its current
-size; dropping it keeps the drop geometry.
+Move window. A tiled window floats in place at its current size.
 .TP
 .B logo+Middle
 Toggle floating.
 .TP
 .B logo+Right
-Resize window.
+Resize.
 .TP
 .B logo+Left on empty desktop, logo+Shift+Left
-Pan the infinite desktop. Dragging the desktop moves the windows with
-the pointer.
+Pan the desktop.
 .P
-Holding a tag or view key mid drag carries the dragged window to that
-tag.
+Tag keys held mid drag apply to the dragged window.
 .SH TAGS
-Nine tags as a bitmask. A window is visible when its tags and the
-current view share at least one bit, so one window can sit on several
-tags and several tags can be viewed at once.
+Nine tags as a bitmask. A window is visible when its tags and the current
+view share a bit.
 .SH FILES
 .TP
 .I /etc/infinitie/config.lua
-Shipped default, overwritten on reinstall.
+Default config.
 .TP
 .I ~/.config/infinitie/config.lua
-User config, watched and hot reloaded. If missing, the shipped
-default is used directly.
+User config, watched and reloaded. Used if present.
 .SH EXAMPLES
 .RS
 .EX
@@ -303,10 +282,10 @@ WLR_BACKENDS=headless infinitie \-c ./example/config.lua
 .EE
 .RE
 .SH SEE ALSO
+.BR smsg (1),
 .BR foot (1),
 .BR fuzzel (1),
 .BR waybar (1),
 .BR swaybg (1)
 .SH BUGS
-No known crashers in normal work. Report issues upstream with the
-version string, the config file and the headless log.
+Report issues with the version string, config and headless log.

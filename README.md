@@ -1,190 +1,96 @@
 # infinitié
 
-A minimal tiling Wayland compositor.
+Minimal tiling Wayland compositor on wlroots.
 
-`dwindle` · `floating` · `Lua` · `wlroots`
+Dwindle and floating layouts, tags, per-monitor rules, Lua config, dwl-ipc.
+No bar, wallpaper or launcher included.
 
----
+## Dependencies
 
-## Installation
+wlroots 0.20, wayland, libinput, xkbcommon, Lua 5.4, wayland-protocols,
+wayland-scanner, pkg-config.
 
-### Dependencies
+XWayland needs xcb and xcb-icccm.
 
-- wlroots 0.20
-- Wayland
-- libinput
-- xkbcommon
-- Lua 5.4
-- wayland-protocols
-- wayland-scanner
-- pkg-config
-
-XWayland additionally requires `xcb` and `xcb-icccm`.
-
-### Build
+## Build
 
 ```sh
 git clone https://github.com/sxlar333/infinitie
 cd infinitie
-
 make
 sudo make install
 ```
 
-Copy the default configuration:
+Copy the config:
 
 ```sh
 mkdir -p ~/.config/infinitie
 cp /etc/infinitie/config.lua ~/.config/infinitie/config.lua
 ```
 
-Start from a TTY:
+Run from a TTY:
 
 ```sh
 infinitie
 ```
 
-## Features
+## Keys
 
-- Dwindle tiling layout
-- Floating windows
-- Infinite floating desktop
-- Nine workspaces
-- Per-monitor configuration
-- Window rules
-- Configurable borders and gaps
-- Optional animations
-- Layer shell support
-- XWayland support
-- Lua configuration
-- Configuration hot reload
-- dwl-compatible IPC
+Modifier is Super.
 
-No built-in bar, wallpaper manager or application launcher.
+```
+Super+Return          foot
+Super+d               fuzzel
+Super+q               close window
+Super+Shift+e         quit
 
-## Usage
+Super+h/j/k/l         focus
+Super+Shift+h/j/k/l   swap with neighbour
+Super+Tab             previous tag view
+Super+t / Super+f     dwindle / floating layout
+Super+F11             fullscreen
+Super+Shift+space     toggle floating
+Super+g               toggle gaps
 
-The default modifier is `Super`.
+Super+1..9            view tag
+Super+Ctrl+1..9       toggle tag view
+Super+Shift+1..9      move window to tag
+Super+Ctrl+Shift+1..9 toggle window tag
+Super+0               view all tags
+Super+Shift+0         send window to all tags
 
-### Windows
+Super+Ctrl+Arrow      pan desktop
+Super+r               home canvas
+Super+c               centre window
+Super+Shift+c         pin window
 
-| Binding | Action |
-|---|---|
-| `Super + Return` | Terminal |
-| `Super + D` | Launcher |
-| `Super + Q` | Close window |
-| `Super + Shift + E` | Quit |
-| `Super + H/J/K/L` | Focus window |
-| `Super + T` | Dwindle layout |
-| `Super + F` | Floating layout |
-| `Super + F11` | Fullscreen |
-| `Super + Shift + Space` | Toggle floating |
-| `Super + G` | Toggle gaps |
-| `Super + Tab` | Previous tag view |
+Super+comma/period    focus monitor
+Super+Shift+</>       send window to monitor
+```
 
-### Infinite desktop
+Floating layout is a pannable canvas. The camera is remembered per tag.
 
-The floating layout uses a pannable desktop.
-
-| Binding | Action |
-|---|---|
-| `Super + Ctrl + Arrow` | Pan desktop |
-| `Super + R` | Return to origin |
-| `Super + C` | Centre focused window |
-| `Super + Shift + C` | Pin window |
-
-The desktop position is remembered per tag.
-
-### Workspaces
-
-| Binding | Action |
-|---|---|
-| `Super + 1-9` | Switch tag |
-| `Super + Ctrl + 1-9` | Toggle tag view |
-| `Super + Shift + 1-9` | Move window to tag |
-| `Super + Ctrl + Shift + 1-9` | Toggle window tag |
-
-### Mouse
-
-| Binding | Action |
-|---|---|
-| `Super + Left` | Move window |
-| `Super + Middle` | Toggle floating |
-| `Super + Right` | Resize window |
-| `Super + Left` on desktop | Pan desktop |
-| `Super + Shift + Left` | Pan desktop |
-
-While dragging a window, tag bindings apply to the dragged window.
+Mouse: `Super+Left` moves, `Super+Middle` floats, `Super+Right` resizes.
+`Super+Left` on empty desktop and `Super+Shift+Left` pan the canvas.
+Tag keys pressed during a drag apply to the dragged window.
 
 ## Configuration
 
-Configuration is written in Lua.
+Lua. Default is `/etc/infinitie/config.lua`, user override is
+`~/.config/infinitie/config.lua`. See `example/config.lua` for all options.
 
-The default configuration is located at:
+Sections: `appearance`, `input`, `animations`, `rules`, `monitors`,
+`keybinds`, `buttons`, `autostart`.
 
-```text
-/etc/infinitie/config.lua
-```
+Input options need a restart. Other settings reload when the file changes.
 
-User configuration:
+Rules match `app_id` or `title` and can set `tags`, `floating` and
+`monitor`. Dialogs and fixed-size windows float by default.
 
-```text
-~/.config/infinitie/config.lua
-```
+Monitor entries are checked in order. Put named outputs before a catch-all;
+`name = nil` matches any output.
 
-The compositor watches the user configuration and reloads supported settings when the file changes.
-
-### Options
-
-| Section | Description |
-|---|---|
-| `appearance` | Borders, colours and gaps |
-| `input` | Keyboard and pointer settings |
-| `animations` | Animation types and durations |
-| `rules` | Per-window behaviour |
-| `monitors` | Per-monitor settings |
-| `keybinds` | Keyboard bindings |
-| `buttons` | Mouse bindings |
-| `autostart` | Startup commands |
-
-Input settings require a restart. Most other settings reload automatically.
-
-### Window rules
-
-```lua
-rules = {
-    { app_id = "Gimp", floating = true },
-    { app_id = "MPlayer", floating = true },
-}
-```
-
-Rules can match application IDs and window titles, assign tags, set floating behaviour and select monitors.
-
-Dialogs and fixed-size windows float automatically.
-
-### Monitors
-
-```lua
-monitors = {
-    {
-        name = nil,
-        mfact = 0.5,
-        nmaster = 1,
-        scale = 1.0,
-        layout = "dwindle",
-        x = -1,
-        y = -1
-    },
-}
-```
-
-Monitor entries are matched in order. An empty name matches any output.
-
-### External programs
-
-infinitié does not include a status bar or wallpaper manager.
-
-These can be started through `autostart`:
+Start external programs with `autostart`:
 
 ```lua
 autostart = {
@@ -193,35 +99,20 @@ autostart = {
 }
 ```
 
-Any compatible layer-shell bar can be used.
-
-## Development
-
-infinitié is written in C11 and uses the wlroots scene graph for rendering.
-
-The project follows the dwl lineage and retains its IPC interface.
-
-Build requirements:
-
-```sh
-make
-```
-
-Check the Lua configuration:
+Any layer-shell bar works. Check config syntax with:
 
 ```sh
 luac5.4 -p example/config.lua
 ```
 
-Contributions and bug reports are welcome. Keep changes small and avoid unnecessary dependencies.
+## IPC
+
+`smsg` speaks the dwl-ipc protocol. See `smsg/README.md`.
 
 ## Credits
 
-- [swindle](https://github.com/kantiankant/swindle)
-- [dwl](https://codeberg.org/dwl/dwl)
-- [wlroots](https://gitlab.freedesktop.org/wlroots/wlroots)
-- [Wayland](https://wayland.freedesktop.org)
+swindle, dwl, wlroots, Wayland. See `licenses/`.
 
 ## License
 
-GPL-3.0. See `LICENSE` and `licenses/` for details.
+GPL-3.0. See `LICENSE` and `licenses/`.

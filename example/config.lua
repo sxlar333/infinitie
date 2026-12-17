@@ -52,14 +52,15 @@ rules = {
 }
 
 monitors = {
+    -- Add named output rules before the catch-all; the first matching rule wins.
+    -- Example:
+    -- { name = "eDP-1", mfact = 0.5, nmaster = 1, scale = 2.0,
+    --   layout = "dwindle", x = -1, y = -1 },
+
     -- catch-all rule; name = nil means match anything
     -- mfact 0.5 splits evenly, nmaster is reserved by dwindle
     { name = nil, mfact = 0.5, nmaster = 1, scale = 1.0,
       layout = "dwindle", x = -1, y = -1 },
-
-    -- HiDPI laptop example:
-    -- { name = "eDP-1", mfact = 0.5, nmaster = 1, scale = 2.0,
-    --   layout = "dwindle", x = -1, y = -1 },
 }
 
 -- autostart: plain commands, run in order once the socket is live.

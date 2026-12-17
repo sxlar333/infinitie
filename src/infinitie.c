@@ -495,6 +495,10 @@ static KeyboardGroup *kb_group;
 static unsigned int cursor_mode;
 static Client *grabc;
 static int grabcx, grabcy; /* client-relative */
+static int resize_left, resize_top;
+static int resize_start_x, resize_start_y;
+static int resize_edge_x, resize_edge_y;
+static int resize_anchor_x, resize_anchor_y;
 static Monitor *panmon;
 static double pan_start_x, pan_start_y;
 static int pan_done_x, pan_done_y;
@@ -1382,6 +1386,29 @@ createlocksurface(struct wl_listener *listener, void *data)
 		client_notify_enter(lock_surface->surface, wlr_seat_get_keyboard(seat));
 }
 
+static const CfgMonitorRule *
+monitorrule(const char *output_name)
+{
+	for (int ri = 0; ri < cfg.nmonitors; ri++) {
+		const CfgMonitorRule *r = &cfg.monitors[ri];
+		if (!r->name[0] || strstr(output_name, r->name))
+			return r;
+	}
+	return NULL;
+}
+
+static const Layout *
+monitorlayout(const CfgMonitorRule *r)
+{
+	for (int li = 0; li < (int)LENGTH(layouts); li++) {
+		if (layouts[li].symbol && !strcmp(r->layout, layouts[li].symbol))
+			return &layouts[li];
+		if (!strcmp(r->layout, "dwindle") && layouts[li].arrange == dwindle)
+			return &layouts[li];
+	}
+	return NULL;
+}
+
 void
 createmon(struct wl_listener *listener, void *data)
 {
@@ -1405,36 +1432,18 @@ createmon(struct wl_listener *listener, void *data)
 	/* Initialize monitor state using configured rules */
 	m->tagset[0] = m->tagset[1] = 1;
 	m->gaps = (cfg.appearance.gaps > 0) ? 1 : 0;
-	{
-		int ri;
-		for (ri = 0; ri < cfg.nmonitors; ri++) {
-			const CfgMonitorRule *r = &cfg.monitors[ri];
-			if (!r->name[0] || strstr(wlr_output->name, r->name)) {
-				m->m.x = r->x;
-				m->m.y = r->y;
-				m->mfact = r->mfact;
-				m->nmaster = r->nmaster;
-				/* Map layout name to layouts[] entry (it's not
-				 * very useful I know) */
-				m->lt[0] = &layouts[0]; /* default: floating */
-				for (int li = 0; li < (int)LENGTH(layouts); li++) {
-					if (layouts[li].symbol && !strcmp(r->layout, layouts[li].symbol)) {
-						m->lt[0] = &layouts[li];
-						break;
-					}
-					/* also match by arrange function name string */
-					if (!strcmp(r->layout, "dwindle") && layouts[li].arrange == dwindle) {
-						m->lt[0] = &layouts[li];
-						break;
-					}
-				}
-				m->lt[1] = &layouts[LENGTH(layouts) > 1 && m->lt[0] != &layouts[1]];
-				strncpy(m->ltsymbol, m->lt[m->sellt]->symbol, LENGTH(m->ltsymbol));
-				wlr_output_state_set_scale(&state, r->scale);
-				wlr_output_state_set_transform(&state, r->transform);
-				break;
-			}
-		}
+	const CfgMonitorRule *r = monitorrule(wlr_output->name);
+	if (r) {
+		const Layout *lt;
+		m->m.x = r->x;
+		m->m.y = r->y;
+		m->mfact = r->mfact;
+		m->nmaster = r->nmaster;
+		m->lt[0] = (lt = monitorlayout(r)) ? lt : &layouts[0];
+		m->lt[1] = &layouts[LENGTH(layouts) > 1 && m->lt[0] != &layouts[1]];
+		strncpy(m->ltsymbol, m->lt[m->sellt]->symbol, LENGTH(m->ltsymbol));
+		wlr_output_state_set_scale(&state, r->scale);
+		wlr_output_state_set_transform(&state, r->transform);
 	}
 
 	/* The mode is a tuple of (width, height, refresh rate), and each
@@ -1476,7 +1485,7 @@ createmon(struct wl_listener *listener, void *data)
 	 * output (such as DPI, scale factor, manufacturer, etc).
 	 */
 	m->scene_output = wlr_scene_output_create(scene, wlr_output);
-	if (m->m.x == -1 && m->m.y == -1)
+	if (m->m.x < 0 || m->m.y < 0)
 		wlr_output_layout_add_auto(output_layout, wlr_output);
 	else
 		wlr_output_layout_add(output_layout, wlr_output, m->m.x, m->m.y);
@@ -2554,8 +2563,27 @@ motionnotify(uint32_t time, struct wlr_input_device *device, double dx, double d
 			.width = grabc->geom.width, .height = grabc->geom.height}, 1);
 		return;
 	} else if (cursor_mode == CurResize) {
-		resize(grabc, (struct wlr_box){.x = grabc->geom.x, .y = grabc->geom.y,
-			.width = (int)round(cursor->x) - grabc->geom.x, .height = (int)round(cursor->y) - grabc->geom.y}, 1);
+		int edge_x = resize_edge_x + (int)round(cursor->x) - resize_start_x;
+		int edge_y = resize_edge_y + (int)round(cursor->y) - resize_start_y;
+		int min_width = 1 + 2 * (int)grabc->bw;
+		int min_height = 1 + 2 * (int)grabc->bw;
+		struct wlr_box geo;
+
+		if (resize_left) {
+			geo.x = MIN(edge_x, resize_anchor_x - min_width);
+			geo.width = resize_anchor_x - geo.x;
+		} else {
+			geo.x = resize_anchor_x;
+			geo.width = MAX(min_width, edge_x - resize_anchor_x);
+		}
+		if (resize_top) {
+			geo.y = MIN(edge_y, resize_anchor_y - min_height);
+			geo.height = resize_anchor_y - geo.y;
+		} else {
+			geo.y = resize_anchor_y;
+			geo.height = MAX(min_height, edge_y - resize_anchor_y);
+		}
+		resize(grabc, geo, 1);
 		return;
 	}
 
@@ -2607,12 +2635,24 @@ moveresize(const Arg *arg)
 		wlr_cursor_set_xcursor(cursor, cursor_mgr, "all-scroll");
 		break;
 	case CurResize:
-		/* Doesn't work for X11 output - the next absolute motion event
-		 * returns the cursor to where it started */
-		wlr_cursor_warp_closest(cursor, NULL,
-				grabc->geom.x + grabc->geom.width,
-				grabc->geom.y + grabc->geom.height);
-		wlr_cursor_set_xcursor(cursor, cursor_mgr, "se-resize");
+		/* Pick the nearest corner independently on each axis. Keep the
+		 * pointer where it is and apply its movement to that corner, so
+		 * resizing starts without a jump (including for XWayland). */
+		resize_left = cursor->x < grabc->geom.x + grabc->geom.width / 2.0;
+		resize_top = cursor->y < grabc->geom.y + grabc->geom.height / 2.0;
+		resize_start_x = (int)round(cursor->x);
+		resize_start_y = (int)round(cursor->y);
+		resize_edge_x = resize_left ? grabc->geom.x
+				: grabc->geom.x + grabc->geom.width;
+		resize_edge_y = resize_top ? grabc->geom.y
+				: grabc->geom.y + grabc->geom.height;
+		resize_anchor_x = resize_left
+				? grabc->geom.x + grabc->geom.width : grabc->geom.x;
+		resize_anchor_y = resize_top
+				? grabc->geom.y + grabc->geom.height : grabc->geom.y;
+		wlr_cursor_set_xcursor(cursor, cursor_mgr,
+				resize_top ? (resize_left ? "nw-resize" : "ne-resize")
+				: (resize_left ? "sw-resize" : "se-resize"));
 		break;
 	}
 }
@@ -3808,16 +3848,34 @@ on_config_reload(const Config *newcfg, void *ud)
 	wl_list_for_each(m, &mons, link) {
 		wlr_scene_rect_set_color(m->fullscreen_bg,
 		                         cfg.appearance.fullscreen_bg);
-		/* Re-apply monitor rule fields that arrange reads live.
-		 * Same match as createmon: first rule with empty name or
-		 * substring of the output name. Gaps stay runtime state
-		 * (Mod+g toggles them; reload must not clobber the toggle). */
-		for (int ri = 0; ri < cfg.nmonitors; ri++) {
-			const CfgMonitorRule *r = &cfg.monitors[ri];
-			if (!r->name[0] || strstr(m->wlr_output->name, r->name)) {
-				m->mfact = r->mfact;
-				m->nmaster = r->nmaster;
-				break;
+		/* Re-apply output-specific settings as well as layout settings.
+		 * Gaps stay runtime state (Mod+g toggles them; reload must not
+		 * clobber the toggle). */
+		const CfgMonitorRule *r = monitorrule(m->wlr_output->name);
+		if (r) {
+			const Layout *lt = monitorlayout(r);
+			m->mfact = r->mfact;
+			m->nmaster = r->nmaster;
+			if (lt) {
+				m->lt[m->sellt] = lt;
+				strncpy(m->ltsymbol, lt->symbol, LENGTH(m->ltsymbol));
+			}
+
+			if (m->wlr_output->enabled && !m->asleep) {
+				struct wlr_output_state state;
+				wlr_output_state_init(&state);
+				wlr_output_state_set_scale(&state, r->scale);
+				wlr_output_state_set_transform(&state, r->transform);
+				if (!wlr_output_commit_state(m->wlr_output, &state))
+					wlr_log(WLR_ERROR, "failed to apply monitor settings for %s",
+							m->wlr_output->name);
+				wlr_output_state_finish(&state);
+
+				if (r->x < 0 || r->y < 0)
+					wlr_output_layout_remove(output_layout, m->wlr_output);
+				else
+					wlr_output_layout_add(output_layout, m->wlr_output,
+							r->x, r->y);
 			}
 		}
 		arrange(m);
